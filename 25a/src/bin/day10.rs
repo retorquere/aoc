@@ -2,26 +2,33 @@ use std::collections::VecDeque;
 
 type Joltage = u32;
 type Joltages = Vec<Joltage>;
-type Bitmap = u32;
-type Button = Bitmap; // of lights it toggles
+type Lights = Vec<bool>;
+type Button = Vec<bool>;
 type ButtonEnabled = bool;
 type ButtonCombo = Vec<ButtonEnabled>;
 
+/// A phase-one subset and its cost: one press per enabled button.
+#[derive(Debug)]
+struct Combination {
+    buttons: ButtonCombo,
+    presses: u32,
+}
+
 #[derive(Debug)]
 pub struct Machine {
-    pub lights: Bitmap,
+    pub lights: Lights,
     pub buttons: Vec<Button>,
     pub joltage: Joltages,
 }
 
 #[derive(Debug)]
 struct State {
-    state: u32,
+    state: Lights,
     steps: u32,
 }
 
 fn parse_machine(input: &str) -> Machine {
-    let mut lights: Bitmap = 0;
+    let mut lights: Lights = Vec::new();
     let mut buttons: Vec<Button> = Vec::new();
     let mut joltage: Vec<Joltage> = Vec::new();
 
@@ -30,15 +37,14 @@ fn parse_machine(input: &str) -> Machine {
             lights = part
                 .trim_matches(['[', ']'])
                 .chars()
-                .rev()
-                .fold(0u32, |acc, c| if c == '.' { acc << 1 } else { (acc << 1) | 1 });
+                .map(|light| light != '.')
+                .collect();
         }
         else if part.starts_with('(') {
-            let button: u32 = part
-                .trim_matches(['(', ')'])
-                .split(',')
-                .map(|s| 1 << s.parse::<u32>().unwrap())
-                .sum();
+            let mut button = vec![false; lights.len()];
+            for index in part.trim_matches(['(', ')']).split(',') {
+                button[index.parse::<usize>().unwrap()] = true;
+            }
             buttons.push(button);
         }
         else if part.starts_with('{') {
@@ -53,31 +59,90 @@ fn parse_machine(input: &str) -> Machine {
     Machine { lights, buttons, joltage }
 }
 
-/*
-fn solve_b(machine: &Machine) {
-    let nbuttons = machine.buttons.len();
-    let permutations: Vec<Permutation> = (1u32.. 1u32 << nbuttons)
-        .map(|i| (0..nbuttons).rev().map(|bit| (i >> bit) & 1).collect())
-        .collect();
-    println!("{:#?}", permutations);
+fn apply(joltages: &Joltages, buttons: &ButtonCombo, machine: &Machine) -> Option<Joltages> {
+    let mut result = joltages.clone();
+    for (button, &enabled) in buttons.iter().enumerate() {
+        if enabled {
+            for (joltage, &toggle) in machine.buttons[button].iter().enumerate() {
+                if toggle {
+                    if result[joltage] == 0 {
+                        return None
+                    }
+                    result[joltage] -= 1;
+                }
+            }
+        }
+    }
+    
+    let all_even = result.iter().all(|&j| j % 2 == 0);
+    
+    if all_even { Some(result) } else { None }
 }
-*/
 
+fn minimum(joltages: &Joltages, machine: &Machine, combinations: &[Combination]) -> Option<u32> {
+    if joltages.iter().all(|&joltage| joltage == 0) {
+        return Some(0);
+    }
+    let mut best: Option<u32> = None;
+    for combination in combinations {
+        let Some(mut remainder) = apply(joltages, &combination.buttons, machine) else {
+            // overshoot or uneven
+            continue;
+        };
+
+        // To strip all-even, a button combo must exist that can be applied twice
+        for joltage in &mut remainder {
+            *joltage /= 2;
+        }
+        if let Some(remaining) = minimum(&remainder, machine, combinations) {
+            let total = combination.presses + 2 * remaining;
+            best = if let Some(previous_best) = best {
+                Some(previous_best.min(total))
+            } else {
+                Some(total)
+            };
+        }
+    }
+
+    best
+}
+
+fn solve_b(machine: &Machine) -> Option<u32> {
+    let nbuttons = machine.buttons.len();
+    let combinations: Vec<Combination> = (0usize..1usize << nbuttons)
+        .map(|mask| {
+            let buttons = (0..nbuttons)
+                .map(|bit| ((mask >> bit) & 1) == 1)
+                .collect();
+            Combination { buttons, presses: u32::from(mask.count_ones()) }
+        })
+        .collect();
+
+    minimum(&machine.joltage, machine, &combinations)
+}
+
+/// Finds the fewest button presses from an all-off light array.
 fn solve_a(machine: &Machine) -> Option<u32> {
-    if machine.lights == 0 {
+    if machine.lights.iter().all(|light| !light) {
         return Some(0);
     }
 
     let mut queue = VecDeque::new();
-    queue.push_back(State { state: 0, steps: 0 });
+    queue.push_back(State { state: vec![false; machine.lights.len()], steps: 0 });
 
     while let Some(head) = queue.pop_front() {
-        for &button in &machine.buttons {
-            if head.state ^ button == machine.lights {
+        for button in &machine.buttons {
+            let mut state = head.state.clone();
+            for (light, toggles) in state.iter_mut().zip(button) {
+                if *toggles {
+                    *light = !*light;
+                }
+            }
+            if state == machine.lights {
                 return Some(head.steps + 1);
             }
             else {
-                queue.push_back(State { state: head.state ^ button, steps: head.steps + 1 });
+                queue.push_back(State { state, steps: head.steps + 1 });
             }
         }
     }
@@ -85,6 +150,7 @@ fn solve_a(machine: &Machine) -> Option<u32> {
     None
 }
 
+/// Prints the summed minimum button presses for the puzzle input.
 fn main() {
     let machines: Vec<Machine> = include_str!("../../inputs/10.txt")
         .lines()
@@ -100,7 +166,10 @@ fn main() {
 
     println!("{:#?}", summed);
     
-    for machine in &machines {
-        solve_b(machine);
-    }
+    let summed_b: u32 = machines
+        .iter()
+        .map(|machine| solve_b(machine).expect("machine has no joltage solution"))
+        .sum();
+    println!("{:#?}", summed_b);
 }
+
