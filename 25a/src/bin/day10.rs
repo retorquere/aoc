@@ -7,7 +7,6 @@ type Button = Vec<bool>;
 type ButtonEnabled = bool;
 type ButtonCombo = Vec<ButtonEnabled>;
 
-/// A phase-one subset and its cost: one press per enabled button.
 #[derive(Debug)]
 struct Combination {
     buttons: ButtonCombo,
