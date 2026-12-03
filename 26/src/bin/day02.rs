@@ -39,7 +39,6 @@ fn main() {
   }
   println!("{:#?}", state.moved());
   
-  let moves = program.len();
   let mut program: HashMap<usize, usize> = program
     .iter()
     .fold(HashMap::<usize, usize>::new(), |mut acc, n| {
@@ -48,7 +47,7 @@ fn main() {
     });
   
   let mut state = State::default();
-  for _ in 0..moves {
+  while program.len() > 0 {
     for wp in (0..CYCLE).into_iter().map(|m| (CYCLE + state.pos - m) % CYCLE) {
       if let Some(remaining) = program.get(&wp) {
         state.move_to(wp);
