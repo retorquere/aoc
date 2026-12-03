@@ -58,6 +58,7 @@ fn parse_machine(input: &str) -> Machine {
     Machine { lights, buttons, joltage }
 }
 
+// application can be precomputed
 fn apply(joltages: &Joltages, buttons: &ButtonCombo, machine: &Machine) -> Option<Joltages> {
     let mut result = joltages.clone();
     for (button, &enabled) in buttons.iter().enumerate() {
@@ -120,7 +121,6 @@ fn solve_b(machine: &Machine) -> Option<u32> {
     minimum(&machine.joltage, machine, &combinations)
 }
 
-/// Finds the fewest button presses from an all-off light array.
 fn solve_a(machine: &Machine) -> Option<u32> {
     if machine.lights.iter().all(|light| !light) {
         return Some(0);
