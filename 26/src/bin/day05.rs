@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::collections::HashMap;
 use std::{fs::read_to_string};
 use glob::glob;
 use std::time::Instant;
