@@ -30,17 +30,15 @@ impl Machine {
     let mut frontier: HashSet<u64> = HashSet::new();
     frontier.insert(0);
 
-    while frontier.len() > 0 {
-      if let Some(&state) = frontier.iter().next() {
-        frontier.remove(&state);
+    while let Some(&state) = frontier.iter().next() {
+      frontier.remove(&state);
 
-        for instr in instructions {
-          let v = self.apply(state, instr);          
-          if !self.nodes.contains(&v) {
-            frontier.insert(v);
-          }
-          self.nodes.insert(v);
+      for instr in instructions {
+        let v = self.apply(state, instr);          
+        if !self.nodes.contains(&v) {
+          frontier.insert(v);
         }
+        self.nodes.insert(v);
       }
     }
   }
