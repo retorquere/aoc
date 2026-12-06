@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 aoc-parse = "0.2.18"
 benchmark = "0.8.0"
+glob = "0.3.4"
 itertools = "0.15.0"
 ndarray = "0.17.2"
 petgraph = "0.8.3"
@@ -17,3 +18,15 @@ path = "src/bin/day01.rs"
 [[bin]]
 name = "02"
 path = "src/bin/day02.rs"
+
+[[bin]]
+name = "03"
+path = "src/bin/day03.rs"
+
+[[bin]]
+name = "04"
+path = "src/bin/day04.rs"
+
+[[bin]]
+name = "05"
+path = "src/bin/day05.rs"
