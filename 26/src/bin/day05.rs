@@ -2,9 +2,7 @@ use std::collections::HashSet;
 use std::collections::HashMap;
 use std::{fs::read_to_string};
 use glob::glob;
-use itertools::Itertools;
 use std::time::Instant;
-use petgraph::graph::{DiGraph, NodeIndex};
 
 #[derive(Debug, Eq, PartialEq, Hash)]
 enum Instruction {
@@ -18,22 +16,15 @@ enum Instruction {
 
 #[derive(Default)]
 struct Machine {
-  graph: DiGraph::<u64, ()>,
-  nodes: HashMap<u64, NodeIndex>,
+  nodes: HashSet<u64>,
   capped: bool,
 }
 
 impl Machine {
   pub fn new() -> Self {
-    Self { graph: DiGraph::<u64, ()>::new(), nodes: HashMap::new(), capped: false }
+    Self { nodes: HashSet::new(), capped: false }
   }
   
-  fn node(&mut self, node: u64) -> NodeIndex {
-    *self.nodes
-      .entry(node)
-      .or_insert_with(|| self.graph.add_node(node))
-  }
-
   pub fn build_capped(&mut self, instructions: &Vec<Instruction>) {
     self.capped = true;
     let mut frontier: HashSet<u64> = HashSet::new();
@@ -43,26 +34,24 @@ impl Machine {
       if let Some(&state) = frontier.iter().next() {
         frontier.remove(&state);
 
-        let u = self.node(state);
         for instr in instructions {
           let v = self.apply(state, instr);          
-          if !self.nodes.contains_key(&v) {
+          if !self.nodes.contains(&v) {
             frontier.insert(v);
           }
-          let v = self.node(v);
-          self.graph.add_edge(u, v, ());
+          self.nodes.insert(v);
         }
       }
     }
   }
 
   pub fn build_shallow(&mut self, instructions: &Vec<Instruction>, max_depth: u64) {
-    self.node(0);
+    self.nodes.insert(0);
     for _ in 0..max_depth {
-      for u in self.nodes.keys().copied().collect::<Vec<_>>() {
+      for u in self.nodes.iter().copied().collect::<Vec<_>>() {
         for instr in instructions {
           let v = self.apply(u, instr);          
-          let v = self.node(v);
+          self.nodes.insert(v);
         }
       }
     }
@@ -112,12 +101,12 @@ fn solve(path: &str) {
   let mut start = Instant::now();
   let mut m = Machine::new();
   m.build_shallow(&instructions, 3);
-  println!("part 1 {:?}: {:?} ({:?})", path, m.nodes.keys().copied().sum::<u64>(), start.elapsed());
+  println!("part 1 {:?}: {:?} ({:?})", path, m.nodes.iter().copied().sum::<u64>(), start.elapsed());
 
   start = Instant::now();
   m = Machine::new();
   m.build_capped(&instructions);
-  println!("part 2 {:?}: {:?} ({:?})", path, m.nodes.keys().copied().sum::<u64>(), start.elapsed());
+  println!("part 2 {:?}: {:?} ({:?})", path, m.nodes.iter().copied().sum::<u64>(), start.elapsed());
 }
 
 fn main() {
