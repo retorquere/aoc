@@ -21,6 +21,20 @@ struct Lights {
   nodes: HashMap<i64, NodeIndex>,
 }
 
+fn orient(row: i64, col: i64, orientation: usize) -> (i64, i64) {
+  match orientation {
+    0 => (row, col),
+    1 => (col, -row),
+    2 => (-row, -col),
+    3 => (-col, row),
+    4 => (row, -col),
+    5 => (-col, -row),
+    6 => (-row, col),
+    7 => (col, row),
+    _ => unreachable!(),
+  }
+}
+
 impl Lights {
   pub fn new() -> Self {
     Self { graph: UnGraph::<Light, ()>::new_undirected(), nodes: HashMap::new() }
@@ -88,9 +102,7 @@ fn solve(path: &str) {
     .next()
     .expect("topright not found");
   let tr_distance = dijkstra(&g.graph, topright, None, |_edge| 1);
-  let width = i64::try_from(tl_distance[&topright]).expect("not a number");
-  let height = i64::try_from(placed.len()).expect("not a number") / width;
-  println!("width: {}, height: {}", width, height);
+  let width = i64::try_from(tl_distance[&topright]).expect("not a number") + 1;
 
   let placed = placed
     .iter().copied()
@@ -110,17 +122,29 @@ fn solve(path: &str) {
     if path.contains("sample") { [10,22]} else { [29, 59] },
     if path.contains("sample") { [12,20]} else { [56, 35] },
   ];
-  
-  /*
-  let dr = known[0][0] - g.graph[g.nodes[&1]].row;
-  let dc = known[0][1] - g.graph[g.nodes[&1]].col;
-  for (idx, id) in (1_i64..4).enumerate() {
-    let light = &g.graph[g.nodes[&id]];
-    let cr = known[idx][0] - light.row - dr;
-    let cc = known[idx][1] - light.col - dc;
-    println!("{}: d {},{}", id, cr, cc);
-  }
-  */
+  let home = if path.contains("sample") { 7 } else { 2026 };
+
+  let (orientation, dr, dc) = (0..8)
+    .find_map(|orientation| {
+      let light = &g.graph[g.nodes[&1]];
+      let (row, col) = orient(light.row, light.col, orientation);
+      let (dr, dc) = (known[0][0] - row, known[0][1] - col);
+      let matches = (2_i64..4).enumerate().all(|(idx, id)| {
+        let light = &g.graph[g.nodes[&id]];
+        let (row, col) = orient(light.row, light.col, orientation);
+        (row + dr, col + dc) == (known[idx+1][0], known[idx+1][1])
+      });
+      if matches {
+        Some((orientation, dr, dc))
+      } else {
+        None
+      }
+    })
+    .expect("no orientation matches");
+
+  let light = &g.graph[g.nodes[&home]];
+  let (row, col) = orient(light.row, light.col, orientation);
+  println!("orientation {}, node {home}: ({},{})", orientation, row + dr, col + dc);
 }
 
 fn main() {
